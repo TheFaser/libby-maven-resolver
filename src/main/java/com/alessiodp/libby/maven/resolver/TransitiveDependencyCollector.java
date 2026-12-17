@@ -8,6 +8,7 @@ import org.eclipse.aether.artifact.Artifact;
 import org.eclipse.aether.artifact.DefaultArtifact;
 import org.eclipse.aether.collection.CollectRequest;
 import org.eclipse.aether.graph.Dependency;
+import org.eclipse.aether.graph.Exclusion;
 import org.eclipse.aether.repository.ArtifactRepository;
 import org.eclipse.aether.repository.LocalRepository;
 import org.eclipse.aether.repository.RemoteRepository;
@@ -106,11 +107,31 @@ public class TransitiveDependencyCollector {
      */
     @NotNull
     public Collection<Entry<Artifact, @Nullable String>> findTransitiveDependencies(@NotNull String groupId, @NotNull String artifactId, @NotNull String version, @NotNull String classifier, @NotNull List<RemoteRepository> repositories) throws DependencyResolutionException {
+        return findTransitiveDependencies(groupId, artifactId, version, classifier, repositories, Collections.<Entry<String, String>>emptyList());
+    }
+
+    /**
+     * Resolves transitive dependencies of specific maven artifact with exclusions. Dependencies with scope {@code JavaScopes.COMPILE}, {@code JavaScopes.RUNTIME} returned only.
+     *
+     * @param groupId      Maven group ID
+     * @param artifactId   Maven artifact ID
+     * @param version      Maven dependency version
+     * @param classifier   Maven artifact classifier. May be null
+     * @param repositories Maven repositories that would be used for dependency resolution
+     * @param exclusions   Transitive dependencies to exclude as (groupId, artifactId) pairs
+     * @return Transitive dependencies paired with their repository url, exception otherwise
+     * @throws DependencyResolutionException thrown if dependency doesn't exist on provided repositories
+     */
+    @NotNull
+    public Collection<Entry<Artifact, @Nullable String>> findTransitiveDependencies(@NotNull String groupId, @NotNull String artifactId, @NotNull String version, @NotNull String classifier, @NotNull List<RemoteRepository> repositories, @NotNull Collection<? extends Entry<String, String>> exclusions) throws DependencyResolutionException {
         Artifact artifact = new DefaultArtifact(groupId, artifactId, classifier, "jar", version);
+        List<Exclusion> aetherExclusions = exclusions.stream()
+                .map(entry -> new Exclusion(entry.getKey(), entry.getValue(), "*", "*"))
+                .collect(Collectors.toList());
 
         CollectRequest collectRequest = new CollectRequest(
                 (Dependency) null,
-                Collections.singletonList(new Dependency(artifact, JavaScopes.COMPILE)),
+                Collections.singletonList(new Dependency(artifact, JavaScopes.COMPILE, false, aetherExclusions)),
                 repositories
         );
         DependencyRequest dependencyRequest = new DependencyRequest(collectRequest, new ScopeDependencyFilter(Arrays.asList(JavaScopes.COMPILE, JavaScopes.RUNTIME), Collections.emptyList()));
@@ -145,7 +166,25 @@ public class TransitiveDependencyCollector {
      */
     @NotNull
     public Collection<Entry<Artifact, @Nullable String>> findTransitiveDependencies(@NotNull String groupId, @NotNull String artifactId, @NotNull String version, @NotNull String classifier, @NotNull Stream<String> repositories) throws DependencyResolutionException {
-        return findTransitiveDependencies(groupId, artifactId, version, classifier, repositories.map(TransitiveDependencyCollector::newDefaultRepository).collect(Collectors.toList()));
+        return findTransitiveDependencies(groupId, artifactId, version, classifier, repositories, Collections.<Entry<String, String>>emptyList());
+    }
+
+    /**
+     * Resolves transitive dependencies of specific maven artifact with exclusions. Dependencies with scope {@code JavaScopes.COMPILE}, {@code JavaScopes.RUNTIME} returned only. Searches provided repository urls only.
+     *
+     * @param groupId      Maven group ID
+     * @param artifactId   Maven artifact ID
+     * @param version      Maven artifact version
+     * @param classifier   Maven artifact classifier. May be null
+     * @param repositories Maven repositories for transitive dependencies search
+     * @param exclusions   Transitive dependencies to exclude as (groupId, artifactId) pairs
+     * @return Transitive dependencies paired with their repository url, exception otherwise
+     * @throws DependencyResolutionException thrown if dependency doesn't exist on provided repositories
+     * @see #findTransitiveDependencies(String, String, String, String, List, Collection)
+     */
+    @NotNull
+    public Collection<Entry<Artifact, @Nullable String>> findTransitiveDependencies(@NotNull String groupId, @NotNull String artifactId, @NotNull String version, @NotNull String classifier, @NotNull Stream<String> repositories, @NotNull Collection<? extends Entry<String, String>> exclusions) throws DependencyResolutionException {
+        return findTransitiveDependencies(groupId, artifactId, version, classifier, repositories.map(TransitiveDependencyCollector::newDefaultRepository).collect(Collectors.toList()), exclusions);
     }
 
     /**
