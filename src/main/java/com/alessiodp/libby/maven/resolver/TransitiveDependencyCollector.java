@@ -18,6 +18,7 @@ import org.eclipse.aether.resolution.DependencyResult;
 import org.eclipse.aether.supplier.RepositorySystemSupplier;
 import org.eclipse.aether.util.artifact.JavaScopes;
 import org.eclipse.aether.util.filter.ScopeDependencyFilter;
+import org.eclipse.aether.util.graph.version.ChainedVersionFilter;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
@@ -107,7 +108,11 @@ public class TransitiveDependencyCollector {
     public Collection<Entry<Artifact, @Nullable String>> findTransitiveDependencies(@NotNull String groupId, @NotNull String artifactId, @NotNull String version, @NotNull String classifier, @NotNull List<RemoteRepository> repositories) throws DependencyResolutionException {
         Artifact artifact = new DefaultArtifact(groupId, artifactId, classifier, "jar", version);
 
-        CollectRequest collectRequest = new CollectRequest(new Dependency(artifact, JavaScopes.COMPILE), repositories);
+        CollectRequest collectRequest = new CollectRequest(
+                (Dependency) null,
+                Collections.singletonList(new Dependency(artifact, JavaScopes.COMPILE)),
+                repositories
+        );
         DependencyRequest dependencyRequest = new DependencyRequest(collectRequest, new ScopeDependencyFilter(Arrays.asList(JavaScopes.COMPILE, JavaScopes.RUNTIME), Collections.emptyList()));
 
         DependencyResult dependencyResult = repositorySystem.resolveDependencies(repositorySystemSession, dependencyRequest);
@@ -161,6 +166,10 @@ public class TransitiveDependencyCollector {
 
         session.setSystemProperties(properties);
         session.setConfigProperties(properties);
+        session.setVersionFilter(ChainedVersionFilter.newInstance(session.getVersionFilter(), new HighestReleaseVersionFilter()));
+        session.setConfigProperty("aether.dependencyCollector.impl", "bf");
+        session.setConfigProperty("aether.connector.connectTimeout", 10_000);
+        session.setConfigProperty("aether.connector.requestTimeout", 30_000);
 
         session.setReadOnly(); // Don't allow to modify it further since DefaultRepositorySystemSession isn't thread-safe
 

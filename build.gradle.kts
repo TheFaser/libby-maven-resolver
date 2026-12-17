@@ -7,7 +7,7 @@ plugins {
 }
 
 group = "com.alessiodp.libby.maven.resolver"
-version = "1.0.1"
+version = "1.1.0"
 
 repositories {
     mavenCentral()
@@ -36,7 +36,7 @@ tasks.jar {
 
 mavenPublishing {
     publishToMavenCentral(true)
-    coordinates("net.flectone", "libby-maven-resolver", "1.0.1")
+    coordinates("net.flectone", "libby-maven-resolver", "1.1.0")
 
     pom {
         name = "libby-maven-resolver"
